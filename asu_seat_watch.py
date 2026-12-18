@@ -16,6 +16,7 @@ Usage:
   python3 asu_seat_watch.py --once     # check once (for cron / GitHub Actions)
   python3 asu_seat_watch.py --list     # show every CSE 340 section and exit
   python3 asu_seat_watch.py --test-notify   # send a test notification
+  python3 asu_seat_watch.py --simulate-open # real check + sample "seat open" alert
 """
 
 import argparse
@@ -233,13 +234,32 @@ def check_once(state):
     return state
 
 
+def simulate_open():
+    """Real ASU check, then send the exact alert you'd get if a seat opened.
+    Does not touch the saved seat counts."""
+    sections = [s for s in fetch_sections() if is_target(s)]
+    if not sections:
+        raise SystemExit("no matching section found - the real check would not work")
+    for s in sections:
+        log("real data: " + describe(s))
+        add = f"https://go.oasis.asu.edu/addclass?STRM={TERM}&ASU_CLASS_NBR={s['nbr']}"
+        notify(f"TEST - {SUBJECT} {CATALOG_NBR} seat open!",
+               f"(Test only, the class is still {s['enrolled']}/{s['cap']}.)\n{describe(s)}\nAdd: {add}",
+               url=add)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--once", action="store_true", help="check once and exit")
     p.add_argument("--list", action="store_true", help="list all sections and exit")
     p.add_argument("--test-notify", action="store_true", help="send a test notification")
+    p.add_argument("--simulate-open", action="store_true",
+                   help="real ASU check, then send a sample 'seat open' alert")
     args = p.parse_args()
 
+    if args.simulate_open:
+        simulate_open()
+        return
     if args.test_notify:
         notify("Seat watcher test", f"Notifications work. Watching {SUBJECT} {CATALOG_NBR}.", url=CLASS_PAGE)
         return
