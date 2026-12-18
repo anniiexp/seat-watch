@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Send a TEST 'seat open' alert to my phone"
+        type: boolean
+        default: false
 
 jobs:
   check:
@@ -12,7 +17,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Send test alert
+        if: ${{ inputs.test_alert }}
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python3 asu_seat_watch.py --simulate-open
+
       - name: Restore last seat counts
+        if: ${{ !inputs.test_alert }}
         uses: actions/cache/restore@v4
         with:
           path: seat_state.json
@@ -20,12 +32,13 @@ jobs:
           restore-keys: seat-state-
 
       - name: Check seats
+        if: ${{ !inputs.test_alert }}
         env:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: python3 asu_seat_watch.py --once
 
       - name: Save seat counts
-        if: always()
+        if: ${{ always() && !inputs.test_alert }}
         uses: actions/cache/save@v4
         with:
           path: seat_state.json
